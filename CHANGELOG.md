@@ -5,6 +5,10 @@ separately from tagged releases.
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-09
+
+- Build the native installer and verify installed plugins with Kotlin Toolchain 0.14.1.
+
 ## [0.3.2] - 2026-11-08
 
 ### Changed
