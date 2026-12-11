@@ -27,6 +27,35 @@ class InstallerTest {
         try { val root = temp / "project"; val cache = temp / "cache"; fs.createDirectories(root); test(root, cache) }
         finally { deleteTree(temp) }
     }
+    @Test fun testedVersionsAreAdvisoryAndSurviveOfflineVerification() = project { root, cache ->
+        fun plugin(versions: String) = zip(mapOf(
+            "ktc-plugin.yaml" to "schemaVersion: 1\nplugins:\n  sample:\n    module: plugin\n    testedKtcVersions: $versions\n".encodeToByteArray(),
+            "plugin/module.yaml" to "product: jvm/amper-plugin\npluginInfo: {id: sample}\n".encodeToByteArray(),
+            "plugin/plugin.yaml" to "tasks: {}\n".encodeToByteArray(),
+            "LICENSE" to "license".encodeToByteArray(),
+        ))
+        val messages = mutableListOf<String>()
+        val remote = FakeRemote(first, mapOf(first to plugin("[0.14.1, 0.15.0]"), second to plugin("[0.16.0]")))
+        val installer = Installer(root, cache, remote, { messages.add(it) })
+        writeText(root / "kotlin.bat", "set kotlin_cli_version=0.16.0\r\n")
+        installer.add(decl.copy(path = null), null, null, false)
+        assertTrue(messages.any { "sample" in it && "0.16.0" in it && "0.14.1, 0.15.0" in it })
+        messages.clear()
+        installer.status(verify = true)
+        assertTrue(messages.any { it.startsWith("Warning:") })
+        remote.head = second
+        messages.clear()
+        installer.update("sample", false, null, false)
+        installer.sync()
+        assertFalse(messages.any { it.startsWith("Warning:") })
+        writeText(root / "kotlin", "kotlin_cli_version=0.17.0\n")
+        installer.sync()
+        assertTrue(messages.any { "0.17.0" in it })
+        for (invalid in listOf("[]", "0.15.0", "[0.15.x]", "[0.15.0, 0.15.0]")) {
+            assertFailsWith<InstallError> { prepare(decl, first, plugin(invalid)) }
+        }
+    }
+
     @Test fun restoreDoesNotAdvanceBranchAndUpdatesRemoveOnlyPristineFiles() = project { root, cache ->
         val remote = FakeRemote(first, mapOf(first to archive(), second to archive("second", removed = true)))
         val installer = Installer(root, cache, remote, {})

@@ -33,7 +33,7 @@ fun validateProducer(root: Path, selector: String? = null, report: (String) -> U
     }
     for (name in selected) {
         val entry = entries.getValue(name).map()
-        entry.keysAllowed("module", "licenseFiles", "catalog")
+        entry.keysAllowed("module", "licenseFiles", "catalog", "testedKtcVersions")
         entry["catalog"]?.let { include(catalogSpec(it).file) }
         val source = safeRelative(entry.text("module"), allowRoot = true)
         val folder = if (source == ".") root else contained(root, source)

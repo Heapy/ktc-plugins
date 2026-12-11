@@ -104,7 +104,7 @@ fun prepareRepository(declaration: Declaration, commit: String, repo: Map<String
     val selected = declaration.plugin ?: if (root?.size == 1) root.keys.single() else null
     if (root != null && declaration.path == null) checkInstall(selected != null) { "Repository declares several plugins; select one with --plugin" }
     val entry = selected?.let { root?.get(it)?.map() ?: if (declaration.path == null) fail("Unknown producer plugin: $it") else null }
-    entry?.keysAllowed("module", "licenseFiles", "catalog")
+    entry?.keysAllowed("module", "licenseFiles", "catalog", "testedKtcVersions")
     val source = declaration.path ?: entry?.text("module") ?: fail("No producer manifest: specify --path (use . for a root plugin)")
     safeRelative(source, true)
     val prefix = if (source == ".") "" else "$source/"
@@ -156,7 +156,7 @@ fun prepareRepository(declaration: Declaration, commit: String, repo: Map<String
     }
     val files = payload.mapValues { it.value.record }
     checkInstall(files.isNotEmpty()) { "Empty plugin payload" }
-    val producer = if (producerBytes != null && selected != null) Producer(producerBytes.toByteString().sha256().hex(), selected) else null
+    val producer = if (producerBytes != null && selected != null) Producer(producerBytes.toByteString().sha256().hex(), selected, entry?.testedKtcVersions().orEmpty()) else null
     return Prepared(Locked(declaration.repository, declaration.digest, commit, source, destination, declaration.mode, id, producer, treeDigest(files), files, catalog), payload)
 }
 private fun validatePortable(payload: Map<String, Payload>) {

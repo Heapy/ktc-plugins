@@ -96,7 +96,17 @@ fun declarations(text: String): Map<String, Declaration> = schema(text).required
 fun manifestYaml(entries: Map<String, Declaration>): String = "schemaVersion: 1\nplugins:" + if (entries.isEmpty()) " {}\n" else "\n" + entries.entries.sortedBy { it.key }.joinToString("") { (name, d) -> "  ${quote(name)}:\n${d.yaml()}" }
 
 data class FileRecord(val sha256: String, val executable: Boolean)
-data class Producer(val sha256: String, val plugin: String)
+fun Map<String, YamlNode>.testedKtcVersions(): List<String> {
+    val node = this["testedKtcVersions"] ?: return emptyList()
+    val versions = node.list().map { it.string() }
+    val versionPattern = Regex("""[0-9]+[.][0-9]+[.][0-9]+(?:[-+][A-Za-z0-9._+-]+)?""")
+    checkInstall(versions.isNotEmpty() && versions.all(versionPattern::matches) && versions.distinct().size == versions.size) {
+        "testedKtcVersions must contain distinct, exact Kotlin Toolchain versions"
+    }
+    return versions
+}
+
+data class Producer(val sha256: String, val plugin: String, val testedKtcVersions: List<String> = emptyList())
 data class Locked(
     val repository: String, val declarationSha256: String, val commit: String, val sourcePath: String,
     val destination: String, val mode: String, val pluginId: String, val producer: Producer?,
@@ -129,9 +139,9 @@ fun locks(text: String): Map<String, Locked> = schema(text).required("plugins").
         FileRecord(f.text("sha256"), f.text("executable") == "true")
     }
     val producer = m["producer"]?.map()?.let { p ->
-        p.keysAllowed("path", "sha256", "plugin")
+        p.keysAllowed("path", "sha256", "plugin", "testedKtcVersions")
         checkInstall(p.text("path") == "ktc-plugin.yaml") { "Invalid producer metadata path" }
-        Producer(p.text("sha256"), safeName(p.text("plugin")))
+        Producer(p.text("sha256"), safeName(p.text("plugin")), p.testedKtcVersions())
     }
     val catalog = m["catalog"]?.map()?.let { c ->
         c.keysAllowed("source", "sha256", "file", "libraries", "versionRefs")
@@ -147,7 +157,12 @@ fun lockYaml(entries: Map<String, Locked>): String = buildString {
     entries.entries.sortedBy { it.key }.forEach { (name, l) ->
         appendLine("  ${quote(name)}:")
         for ((key, value) in listOf("repository" to l.repository, "declarationSha256" to l.declarationSha256, "commit" to l.commit, "sourcePath" to l.sourcePath, "destination" to l.destination, "mode" to l.mode, "pluginId" to l.pluginId, "treeSha256" to l.treeSha256)) appendLine("    $key: ${quote(value)}")
-        l.producer?.let { appendLine("    producer:\n      path: ktc-plugin.yaml\n      sha256: ${quote(it.sha256)}\n      plugin: ${quote(it.plugin)}") }
+        l.producer?.let { producer ->
+            appendLine("    producer:\n      path: ktc-plugin.yaml\n      sha256: ${quote(producer.sha256)}\n      plugin: ${quote(producer.plugin)}")
+            if (producer.testedKtcVersions.isNotEmpty()) {
+                appendLine("      testedKtcVersions: [${producer.testedKtcVersions.joinToString(", ", transform = ::quote)}]")
+            }
+        }
         l.catalog?.let { c ->
             appendLine("    catalog:")
             appendLine("      source: ${quote(c.source)}\n      sha256: ${quote(c.sha256)}\n      file: ${quote(c.file)}")

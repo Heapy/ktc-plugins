@@ -6,16 +6,16 @@ installs a self-contained plugin module, and registers it in your project.
 
 See [CHANGELOG.md](CHANGELOG.md) for release history and compatibility notes.
 
-## Get version 0.3.3
+## Get version 0.4.0
 
-Download the generated launchers from the [0.3.3 release](https://github.com/Heapy/ktc-plugins/releases/tag/v0.3.3)
+Download the generated launchers from the [0.4.0 release](https://github.com/Heapy/ktc-plugins/releases/tag/v0.4.0)
 into your consumer project and commit them:
 
 ```sh
 curl --fail --location --output ktc-plugins \
-  https://github.com/Heapy/ktc-plugins/releases/download/v0.3.3/ktc-plugins
+  https://github.com/Heapy/ktc-plugins/releases/download/v0.4.0/ktc-plugins
 curl --fail --location --output ktc-plugins.bat \
-  https://github.com/Heapy/ktc-plugins/releases/download/v0.3.3/ktc-plugins.bat
+  https://github.com/Heapy/ktc-plugins/releases/download/v0.4.0/ktc-plugins.bat
 chmod +x ktc-plugins
 ./ktc-plugins --help
 ```
@@ -48,7 +48,7 @@ Each repository includes a `ktc-plugin.yaml` producer manifest for installation 
 
 ## Build and run locally
 
-The project uses the committed Kotlin Toolchain **0.14.1** wrappers and Kotlin **2.4.21**.
+The project uses the committed Kotlin Toolchain **0.15.0** wrappers and Kotlin **2.4.21**.
 For macOS on Apple Silicon:
 
 ```sh
@@ -157,8 +157,8 @@ The installer changes no Git index entries; commit vendored deletions yourself.
 ## Update project launchers
 
 ```sh
-./ktc-plugins wrapper update --version 0.3.3 --dry-run
-./ktc-plugins wrapper update --version 0.3.3
+./ktc-plugins wrapper update --version 0.4.0 --dry-run
+./ktc-plugins wrapper update --version 0.4.0
 ```
 
 Choose an exact **published stable** version. The updater verifies GitHub asset digests,
@@ -207,8 +207,16 @@ schemaVersion: 1
 plugins:
   quarkus:
     module: plugins/quarkus
+    testedKtcVersions: ["0.14.1", "0.15.0"]
     licenseFiles: [LICENSE, NOTICE]
 ```
+
+The optional `testedKtcVersions` field lists distinct, exact Kotlin Toolchain versions
+tested by the producer. Installer 0.4.0 and later records this list in the lockfile.
+During `add`, `update`, `sync`, `status` and `verify`, it reads the project wrappers
+without executing them and warns for each unlisted version. The warning allows
+the operation to continue. Omit the field for plugins without declared test coverage.
+Older installers reject the new field. Upgrade the installer before adopting these releases.
 
 List only files present in that repository. Client-side `ktc-plugins.yaml`:
 
@@ -367,10 +375,10 @@ merging remain unsupported. Installation does not execute plugin code; subsequen
 ./kotlin test -m core --platform jvm --platform macosArm64
 ./kotlin build -m cli-macos -m cli-linux -m cli-windows -v release
 kotlinr scripts/stage-binaries.main.kts macosArm64 linuxX64 linuxArm64 mingwX64
-kotlinr scripts/package-release.main.kts --version 0.3.3 \
+kotlinr scripts/package-release.main.kts --version 0.4.0 \
   --binaries build/binaries --output build/release
-kotlinr scripts/smoke.main.kts build/binaries/ktc-plugins-0.3.3-macos-arm64
-kotlinr scripts/test-wrappers.main.kts build/binaries/ktc-plugins-0.3.3-macos-arm64
+kotlinr scripts/smoke.main.kts build/binaries/ktc-plugins-0.4.0-macos-arm64
+kotlinr scripts/test-wrappers.main.kts build/binaries/ktc-plugins-0.4.0-macos-arm64
 ```
 
 Cross-compilation requires a supported Toolchain compiler host. Build individual

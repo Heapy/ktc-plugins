@@ -5,6 +5,12 @@ separately from tagged releases.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-11
+
+- Accept optional per-plugin `testedKtcVersions` in producer manifests and save it in the lockfile for offline checks.
+- Warn and continue when a project wrapper uses an unlisted version. Producers without this field work as before.
+- Build with Kotlin Toolchain 0.15.0.
+
 ## [0.3.3] - 2026-12-09
 
 - Build the native installer and verify installed plugins with Kotlin Toolchain 0.14.1.

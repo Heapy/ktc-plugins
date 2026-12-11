@@ -11,6 +11,23 @@ class Installer(
     private fun text(relative: String): String? = contained(root, relative).let { if (fs.exists(it)) readText(it) else null }
     private fun declarations(): Map<String, Declaration> = text("ktc-plugins.yaml")?.let(::declarations) ?: emptyMap()
     private fun locks(): Map<String, Locked> = text("ktc-plugins.lock.yaml")?.let(::locks) ?: emptyMap()
+    private fun warnUntested(plugins: Collection<Locked>) {
+        if (plugins.none { !it.producer?.testedKtcVersions.isNullOrEmpty() }) return
+        val versions = listOf("kotlin", "kotlin.bat").mapNotNull { wrapper ->
+            val script = try { text(wrapper) } catch (_: Exception) { null }
+            val prefix = if (wrapper == "kotlin") "kotlin_cli_version=" else "set kotlin_cli_version="
+            script?.lineSequence()?.firstOrNull { it.startsWith(prefix) }
+                ?.removePrefix(prefix)?.trim()?.takeIf { it.matches(Regex("[A-Za-z0-9._+-]+")) }
+        }.distinct()
+        for (plugin in plugins) {
+            val tested = plugin.producer?.testedKtcVersions.orEmpty()
+            if (tested.isEmpty()) continue
+            for (version in versions - tested.toSet()) {
+                report("Warning: ${plugin.pluginId} has no declared test coverage for Kotlin Toolchain $version. Tested versions: ${tested.joinToString()}")
+            }
+        }
+    }
+
     private fun <T> mutation(dryRun: Boolean, action: () -> T): T {
         fun comparable(path: Path) = path.toString().replace('\\', '/').let { if (Platform.windows || Platform.macos) it.lowercase() else it }.trimEnd('/')
         val projectPath = comparable(root)
@@ -85,6 +102,7 @@ class Installer(
     fun status(verify: Boolean = false) {
         checkInstall(!fs.exists(contained(root, ".ktc-plugins/transaction"))) { "Pending transaction; run sync to recover" }
         val declarations = declarations(); val locked = locks()
+        warnUntested(locked.values)
         var failures = 0
         for ((name, declaration) in declarations) {
             val l = locked[name]
@@ -211,6 +229,7 @@ class Installer(
         return false
     }
     private fun apply(prepared: List<Prepared>, declarations: Map<String, Declaration>, locked: Map<String, Locked>, manifest: String, activation: Pair<String, String>?, dryRun: Boolean) {
+        warnUntested(locked.values)
         checkInstall(locked.values.map { it.pluginId }.distinct().size == locked.size) { "Duplicate plugin IDs" }
         val paths = locked.values.map { it.destination }
         rejectCaseCollisions(paths)

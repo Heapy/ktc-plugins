@@ -6,7 +6,7 @@ on:
   pull_request:
   workflow_dispatch:
 env:
-  KTC_PLUGINS_VERSION: 0.3.3
+  KTC_PLUGINS_VERSION: 0.4.0
 permissions:
   contents: read
 jobs:
@@ -139,4 +139,7 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           test "$TAG" = "v$KTC_PLUGINS_VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            exit 0
+          fi
           gh release create "$TAG" release/* --verify-tag --draft --title "ktc-plugins $TAG" --generate-notes
